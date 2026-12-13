@@ -4,7 +4,7 @@
 
 ## GitHub Pages
 
-`main`ブランチのルートにある`index.html`を公開します。
+このリポジトリには、`main`ブランチへのpush時にサイトをデプロイするGitHub Actionsワークフローがあります。初回のみ、GitHubのリポジトリ設定で **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に設定してください。その後は`main`へのpushで自動的に更新されます。
 
 ## 更新版の保存
 
