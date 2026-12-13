@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>やさしいタスク</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Yu Gothic", "YuGothic", "Hiragino Sans", sans-serif;
+      background: #f4f1ea;
+      color: #3a3a38;
+      line-height: 1.6;
+    }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 28px 20px 72px; }
+    header { margin-bottom: 28px; }
+    h1 { font-size: 1.4rem; font-weight: 700; margin: 0 0 4px; letter-spacing: 0.04em; }
+    .today-label { color: #7a766c; font-size: 0.9rem; }
+    .banner-stack { display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+    .banner-stack:empty { display: none; }
+    .banner {
+      background: #fff;
+      border-radius: 20px;
+      padding: 20px 22px;
+      box-shadow: 0 8px 24px rgba(70, 60, 40, 0.06);
+      border: 1px solid #efe8da;
+    }
+    .banner-kicker { font-size: 0.75rem; color: #8a7a5a; margin-bottom: 8px; letter-spacing: 0.08em; }
+    .banner p { margin: 0 0 16px; font-size: 1.05rem; }
+    .banner .task-emph { font-weight: 700; color: #2f2d2a; }
+    .banner-actions { display: flex; gap: 10px; }
+    button { font-family: inherit; cursor: pointer; border: none; }
+    .btn { border-radius: 999px; padding: 10px 18px; font-size: 0.92rem; }
+    .btn-main { background: #4f7a63; color: #fff; }
+    .btn-soft { background: #efe8da; color: #4a463c; }
+    .btn-ghost { background: transparent; color: #4f7a63; padding: 8px 4px; font-size: 0.9rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 32px; }
+    section { margin-bottom: 36px; }
+    h2 { font-size: 0.95rem; font-weight: 700; margin: 0 0 14px; color: #5c584e; }
+    .empty { color: #9a9588; font-size: 0.92rem; padding: 8px 2px 16px; }
+    .task {
+      background: #fff;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid #eee8dc;
+      overflow: hidden;
+      transition: opacity 0.35s ease, transform 0.35s ease, margin 0.35s ease, padding 0.35s ease, max-height 0.35s ease;
+    }
+    .task input[type="checkbox"] { width: 22px; height: 22px; accent-color: #4f7a63; flex-shrink: 0; }
+    @keyframes check-pop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.28); }
+      100% { transform: scale(1); }
+    }
+    .task.is-completing input[type="checkbox"] { animation: check-pop 0.35s ease; }
+    .task.is-leaving {
+      opacity: 0;
+      transform: translateX(16px);
+      margin-bottom: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      max-height: 0;
+      border-color: transparent;
+    }
+    .task-body { flex: 1; min-width: 0; }
+    .task-name { font-weight: 600; margin: 0 0 4px; }
+    .task-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.8rem; color: #7a766c; }
+    .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 8px; background: #f3efe6; }
+    .imp-high { background: #fde8d8; color: #9a4b18; }
+    .imp-mid { background: #dceaf5; color: #2c5e86; }
+    .imp-low { background: #ececec; color: #5e5e5e; }
+    .due-past { color: #8a6a3a; }
+    .card { background: #fff; border-radius: 20px; padding: 22px; border: 1px solid #eee8dc; }
+    label { display: block; font-size: 0.82rem; color: #6c675c; margin: 14px 0 6px; }
+    input[type="text"], input[type="date"], select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 1rem;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #ddd6c8;
+      background: #fbfaf7;
+    }
+    .hint { font-size: 0.8rem; color: #8a8578; margin: 10px 0 18px; }
+    .thanks { margin: 0 0 12px; color: #4f7a63; font-weight: 600; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>やさしいタスク</h1>
+      <div class="today-label" id="todayLabel"></div>
+    </header>
+
+    <div class="banner-stack" id="bannerStack"></div>
+
+    <div class="toolbar">
+      <button type="button" class="btn btn-main" id="btnShowAdd">タスクを追加</button>
+      <button type="button" class="btn btn-soft" id="btnSample">サンプルを入れる</button>
+    </div>
+
+    <div id="homeView">
+      <section>
+        <h2>今日やること</h2>
+        <div id="todayList"></div>
+      </section>
+      <section>
+        <h2>その他の未完了</h2>
+        <div id="laterList"></div>
+      </section>
+    </div>
+
+    <div id="addView" class="hidden">
+      <section>
+        <h2>タスクを追加</h2>
+        <form class="card" id="addForm">
+          <label for="taskName">タスク名</label>
+          <input type="text" id="taskName" required placeholder="例：数学のプリント">
+
+          <label for="taskType">種類</label>
+          <select id="taskType">
+            <option value="宿題">宿題</option>
+            <option value="提出物">提出物</option>
+            <option value="持ち物">持ち物</option>
+            <option value="テスト">テスト</option>
+            <option value="行事">行事</option>
+          </select>
+          <p class="hint" id="typeHint"></p>
+
+          <label for="taskDue">期限</label>
+          <input type="date" id="taskDue" required>
+
+          <button type="submit" class="btn btn-main">追加する</button>
+          <button type="button" class="btn btn-ghost" id="btnCancelAdd">ホームに戻る</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "yasashii-task-v1";
+    const TYPE_DEFAULTS = {
+      "宿題":   { importance: "中", postpone: "中" },
+      "提出物": { importance: "高", postpone: "中" },
+      "持ち物": { importance: "高", postpone: "低" },
+      "テスト": { importance: "高", postpone: "中" },
+      "行事":   { importance: "中", postpone: "低" }
+    };
+    const IMPORTANCE_UI = {
+      "高": { label: "重要 高", mark: "▲", className: "imp-high" },
+      "中": { label: "重要 中", mark: "◆", className: "imp-mid" },
+      "低": { label: "重要 低", mark: "・", className: "imp-low" }
+    };
+    const snoozedIds = new Set();
+    const completingIds = new Set();
+
+    function toDateString(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return y + "-" + m + "-" + d;
+    }
+    function todayString() { return toDateString(new Date()); }
+    function addDays(offset) {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() + offset);
+      return toDateString(date);
+    }
+    function daysFromToday(dateText) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const due = new Date(dateText + "T00:00:00");
+      return Math.round((due - today) / (1000 * 60 * 60 * 24));
+    }
+    function dueLabel(dateText) {
+      const diff = daysFromToday(dateText);
+      if (diff === 0) return "今日";
+      if (diff === 1) return "明日";
+      if (diff === -1) return "昨日まで";
+      if (diff < -1) return "先日から";
+      return dateText.replace(/(\d+)-(\d+)-(\d+)/, "$2月$3日");
+    }
+    function formatTodayHeading() {
+      const now = new Date();
+      return now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日";
+    }
+
+    function loadTasks() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      try {
+        return JSON.parse(raw);
+      } catch (error) {
+        return [];
+      }
+    }
+    function saveTasks(tasks) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+    function notifyLevel(task) {
+      const imp = { "低": 1, "中": 2, "高": 3 }[task.importance];
+      const post = { "低": 1, "中": 2, "高": 3 }[task.postpone];
+      const score = imp + post;
+      if (score >= 5) return "高";
+      if (score >= 4) return "中";
+      return "低";
+    }
+    function voiceHtml(task) {
+      const name = '<strong class="task-emph">' + escapeHtml(task.name) + "</strong>";
+      if (task.type === "提出物") return name + "は、出し忘れていませんか？";
+      if (task.type === "持ち物") return name + "は準備しましたか？";
+      if (task.type === "宿題") return name + "は終わらせましたか？";
+      if (task.type === "テスト") return name + "の準備、大丈夫そうですか？";
+      return name + "、今日ではありませんか？";
+    }
+    function pickBannerTasks(tasks) {
+      const today = todayString();
+      const candidates = tasks.filter(function (task) {
+        if (task.done) return false;
+        if (snoozedIds.has(task.id)) return false;
+        if (completingIds.has(task.id)) return false;
+        if (task.dueDate > today) return false;
+        const level = notifyLevel(task);
+        return level === "中" || level === "高";
+      });
+      candidates.sort(function (a, b) {
+        const rank = { "高": 3, "中": 2, "低": 1 };
+        const levelDiff = rank[notifyLevel(b)] - rank[notifyLevel(a)];
+        if (levelDiff !== 0) return levelDiff;
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+      return candidates.slice(0, 2);
+    }
+
+    const importanceRank = { "高": 3, "中": 2, "低": 1 };
+    function sortToday(list) {
+      return list.slice().sort(function (a, b) {
+        return importanceRank[b.importance] - importanceRank[a.importance];
+      });
+    }
+    function sortLater(list) {
+      return list.slice().sort(function (a, b) {
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+    }
+    function taskCardHtml(task) {
+      const ui = IMPORTANCE_UI[task.importance];
+      const dueClass = daysFromToday(task.dueDate) < 0 ? " due-past" : "";
+      return (
+        '<div class="task" data-task-id="' + task.id + '">' +
+          '<input type="checkbox" data-complete="' + task.id + '" aria-label="完了">' +
+          '<div class="task-body">' +
+            '<p class="task-name">' + escapeHtml(task.name) + "</p>" +
+            '<div class="task-meta">' +
+              '<span class="pill ' + ui.className + '">' + ui.mark + " " + ui.label + "</span>" +
+              '<span class="pill">' + escapeHtml(task.type) + "</span>" +
+              '<span class="pill' + dueClass + '">' + dueLabel(task.dueDate) + "</span>" +
+            "</div>" +
+          "</div>" +
+        "</div>"
+      );
+    }
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+    function renderLists() {
+      const tasks = loadTasks();
+      const today = todayString();
+      const open = tasks.filter(function (task) { return !task.done; });
+      const todayTasks = sortToday(open.filter(function (task) {
+        return task.dueDate <= today;
+      }));
+      const laterTasks = sortLater(open.filter(function (task) {
+        return task.dueDate > today;
+      }));
+      document.getElementById("todayList").innerHTML =
+        todayTasks.length ? todayTasks.map(taskCardHtml).join("") : '<p class="empty">いまはありません</p>';
+      document.getElementById("laterList").innerHTML =
+        laterTasks.length ? laterTasks.map(taskCardHtml).join("") : '<p class="empty">いまはありません</p>';
+    }
+    function bannerCardHtml(task) {
+      return (
+        '<div class="banner" data-banner-id="' + task.id + '">' +
+          '<div class="banner-kicker">やさしい声かけ</div>' +
+          '<p class="thanks hidden" data-thanks></p>' +
+          '<p data-banner-text>' + voiceHtml(task) + "</p>" +
+          '<div class="banner-actions" data-banner-actions>' +
+            '<button type="button" class="btn btn-main" data-do="' + task.id + '">やるよ</button>' +
+            '<button type="button" class="btn btn-soft" data-done="' + task.id + '">終わったよ</button>' +
+          "</div>" +
+        "</div>"
+      );
+    }
+    function renderBanner() {
+      const stack = document.getElementById("bannerStack");
+      const holdingEls = Array.from(stack.querySelectorAll(".banner.is-holding"));
+      const holdingIds = holdingEls.map(function (el) {
+        return el.getAttribute("data-banner-id");
+      });
+      const picked = pickBannerTasks(loadTasks()).filter(function (task) {
+        return holdingIds.indexOf(task.id) === -1;
+      });
+      const extra = picked.slice(0, 2 - holdingEls.length);
+      stack.innerHTML = "";
+      holdingEls.forEach(function (el) { stack.appendChild(el); });
+      extra.forEach(function (task) { stack.insertAdjacentHTML("beforeend", bannerCardHtml(task)); });
+    }
+    function renderAll() {
+      renderLists();
+      renderBanner();
+    }
+    function markTaskDone(id) {
+      const tasks = loadTasks().map(function (task) {
+        if (task.id === id) return Object.assign({}, task, { done: true, doneAt: Date.now() });
+        return task;
+      });
+      saveTasks(tasks);
+    }
+    function showBannerMessage(card, message, afterMs, afterFn) {
+      const thanks = card.querySelector("[data-thanks]");
+      const text = card.querySelector("[data-banner-text]");
+      const actions = card.querySelector("[data-banner-actions]");
+      card.classList.add("is-holding");
+      thanks.textContent = message;
+      thanks.classList.remove("hidden");
+      text.classList.add("hidden");
+      actions.classList.add("hidden");
+      setTimeout(function () {
+        card.classList.remove("is-holding");
+        afterFn();
+      }, afterMs);
+    }
+    function completeTaskWithAnimation(id) {
+      if (completingIds.has(id)) return;
+      completingIds.add(id);
+      const card = document.querySelector('.task[data-task-id="' + id + '"]');
+      const checkbox = card ? card.querySelector("input[type='checkbox']") : null;
+      if (checkbox) checkbox.checked = true;
+      if (card) card.classList.add("is-completing");
+      setTimeout(function () {
+        if (card) card.classList.add("is-leaving");
+      }, 280);
+      setTimeout(function () {
+        markTaskDone(id);
+        completingIds.delete(id);
+        renderAll();
+      }, 620);
+    }
+
+    function updateTypeHint() {
+      const type = document.getElementById("taskType").value;
+      const def = TYPE_DEFAULTS[type];
+      document.getElementById("typeHint").textContent =
+        "この種類は、重要度「" + def.importance + "」・後回し度「" + def.postpone + "」で登録します。";
+    }
+    function showHome() {
+      document.getElementById("homeView").classList.remove("hidden");
+      document.getElementById("addView").classList.add("hidden");
+    }
+    function showAdd() {
+      document.getElementById("homeView").classList.add("hidden");
+      document.getElementById("addView").classList.remove("hidden");
+      document.getElementById("taskDue").value = todayString();
+      updateTypeHint();
+    }
+    function addSampleTasks() {
+      const samples = [
+        { name: "数学のプリント", type: "提出物", dueDate: addDays(-1) },
+        { name: "英語のワーク", type: "宿題", dueDate: addDays(0) },
+        { name: "体育館シューズ", type: "持ち物", dueDate: addDays(0) },
+        { name: "歴史の小テスト", type: "テスト", dueDate: addDays(3) },
+        { name: "進路説明会", type: "行事", dueDate: addDays(7) }
+      ];
+      const current = loadTasks();
+      samples.forEach(function (item) {
+        const def = TYPE_DEFAULTS[item.type];
+        current.push({
+          id: String(Date.now()) + "-" + Math.random().toString(16).slice(2),
+          name: item.name,
+          type: item.type,
+          dueDate: item.dueDate,
+          importance: def.importance,
+          postpone: def.postpone,
+          done: false
+        });
+      });
+      saveTasks(current);
+      showHome();
+      renderAll();
+    }
+
+    document.getElementById("todayLabel").textContent = formatTodayHeading();
+    document.getElementById("btnShowAdd").addEventListener("click", showAdd);
+    document.getElementById("btnCancelAdd").addEventListener("click", showHome);
+    document.getElementById("btnSample").addEventListener("click", addSampleTasks);
+    document.getElementById("taskType").addEventListener("change", updateTypeHint);
+    document.getElementById("addForm").addEventListener("submit", function (event) {
+      event.preventDefault();
+      const name = document.getElementById("taskName").value.trim();
+      const type = document.getElementById("taskType").value;
+      const dueDate = document.getElementById("taskDue").value;
+      if (!name || !dueDate) return;
+      const def = TYPE_DEFAULTS[type];
+      const tasks = loadTasks();
+      tasks.push({
+        id: String(Date.now()),
+        name: name,
+        type: type,
+        dueDate: dueDate,
+        importance: def.importance,
+        postpone: def.postpone,
+        done: false
+      });
+      saveTasks(tasks);
+      document.getElementById("addForm").reset();
+      showHome();
+      renderAll();
+    });
+    document.addEventListener("change", function (event) {
+      const id = event.target.getAttribute("data-complete");
+      if (!id) return;
+      completeTaskWithAnimation(id);
+    });
+    document.getElementById("bannerStack").addEventListener("click", function (event) {
+      const doId = event.target.getAttribute("data-do");
+      const doneId = event.target.getAttribute("data-done");
+      const card = event.target.closest(".banner");
+      if (!card) return;
+      if (doId) {
+        snoozedIds.add(doId);
+        showBannerMessage(card, "了解！がんばってください！", 1600, function () {
+          renderBanner();
+        });
+        return;
+      }
+      if (doneId) {
+        if (completingIds.has(doneId)) return;
+        completingIds.add(doneId);
+        markTaskDone(doneId);
+        const listCard = document.querySelector('.task[data-task-id="' + doneId + '"]');
+        if (listCard) {
+          const checkbox = listCard.querySelector("input[type='checkbox']");
+          if (checkbox) checkbox.checked = true;
+          listCard.classList.add("is-completing");
+          setTimeout(function () { listCard.classList.add("is-leaving"); }, 280);
+        }
+        showBannerMessage(card, "お疲れさまでした！記録しました", 1600, function () {
+          completingIds.delete(doneId);
+          renderAll();
+        });
+      }
+    });
+    renderAll();
+  </script>
+</body>
+</html>
